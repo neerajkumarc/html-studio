@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>HTML Studio</title>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+
+    <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-darker.min.css">
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+    <style>
+        :root {
+            --orange: #FF6B00;
+            --orangeHover: #E55F00;
+            --bg: #0F0F0F;
+            --panel: #1A1A1A;
+            --border: #2A2A2A;
+            --text: #F5F5F5;
+            --muted: #9CA3AF;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui;
+            overflow: hidden;
+        }
+
+        /* HEADER */
+
+        .topbar {
+            height: 56px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            background: #111;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .logo {
+            font-weight: 600;
+        }
+
+        .actions button {
+            margin-left: 10px;
+            padding: 8px 14px;
+            border: none;
+            background: var(--orange);
+            color: white;
+            cursor: pointer;
+        }
+
+        .actions button:hover {
+            background: var(--orangeHover);
+        }
+
+        /* TABS */
+
+        .tabs {
+            display: flex;
+            background: var(--panel);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .tabs button {
+            padding: 12px 18px;
+            background: none;
+            border: none;
+            color: #aaa;
+            cursor: pointer;
+        }
+
+        .tabs button.active {
+            color: white;
+            border-bottom: 2px solid var(--orange);
+        }
+
+        /* MAIN AREA */
+
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        /* EDITOR TOOLBAR */
+
+        .editor-layout {
+            display: flex;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .editor-pane {
+            flex: 2;
+            min-height: 0;
+        }
+
+        .content-pane {
+            flex: 1;
+            border-left: 1px solid #2A2A2A;
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            background: #111;
+        }
+
+        .editor-toolbar {
+            height: 40px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            padding: 0 10px;
+            background: #111;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .editor-toolbar button {
+            background: none;
+            border: 1px solid var(--border);
+            color: white;
+            padding: 4px 10px;
+            cursor: pointer;
+        }
+
+        .editor-toolbar button:hover {
+            background: var(--orange);
+            border-color: var(--orange);
+        }
+
+        .editor-toolbar button.active {
+            background: var(--orange);
+            border-color: var(--orange);
+        }
+
+        .mode-toggle {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+            visibility: hidden;
+        }
+
+        .preview-active .mode-toggle {
+            visibility: visible;
+        }
+
+        .mode-toggle label {
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 44px;
+            height: 22px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #333;
+            transition: 0.3s;
+            border-radius: 22px;
+        }
+
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.3s;
+            border-radius: 50%;
+        }
+
+        .toggle-switch input:checked+.toggle-slider {
+            background-color: var(--orange);
+        }
+
+        .toggle-switch input:checked+.toggle-slider:before {
+            transform: translateX(22px);
+        }
+
+        /* PANES */
+
+        .tab-content {
+            flex: 1;
+            display: flex;
+            min-height: 0;
+        }
+
+        .tab-pane {
+            flex: 1;
+            display: none;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        .tab-pane.active {
+            display: flex;
+        }
+
+        /* CODEMIRROR */
+        #code-tab {
+            overflow: hidden;
+        }
+
+        #editor {
+            flex: 1;
+            min-height: 0;
+        }
+
+        .CodeMirror {
+            height: 100% !important;
+        }
+
+        /* PREVIEW */
+
+        #preview-frame {
+            flex: 1;
+            border: none;
+            background: white;
+        }
+
+        /* MEDIA */
+
+        #media-tab {
+            overflow: auto;
+        }
+
+        #media-list {
+            padding: 20px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 20px;
+        }
+
+        .media-item {
+            padding: 10px;
+            border: 1px solid var(--border);
+            background: var(--panel);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .media-item img {
+            max-width: 100%;
+            height: auto;
+            max-height: 150px;
+            object-fit: contain;
+            margin-bottom: 10px;
+        }
+
+        .media-item input[type="file"] {
+            width: 100%;
+            font-size: 12px;
+            padding: 4px;
+            background: #111;
+            border: 1px solid var(--border);
+            color: var(--muted);
+        }
+
+        /* MODAL */
+
+        .modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.6);
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            width: 420px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            padding: 20px;
+        }
+
+        .modal-content input,
+        .modal-content textarea {
+            width: 100%;
+            margin-top: 6px;
+            margin-bottom: 12px;
+            padding: 6px;
+            background: #111;
+            border: 1px solid var(--border);
+            color: white;
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .modal-footer button {
+            padding: 6px 14px;
+            border: none;
+            background: var(--orange);
+            color: white;
+            cursor: pointer;
+        }
+    </style>
+
+</head>
+
+
+<body>
+    <script id="template" type="text/plain">
+<!DOCTYPE html>
+<html>
+<head>
+<title>Example</title>
+</head>
+<body>
+
+<h1>Hello World</h1>
+<p>Click elements in preview to edit them</p>
+
+<img src="https://picsum.photos/200">
+
+</body>
+</html>
+</script>
+
+    <header class="topbar">
+        <div class="logo">HTML Studio</div>
+
+        <div class="actions">
+            <button id="uploadBtn">Upload</button>
+            <button id="downloadBtn">Export ZIP</button>
+            <input type="file" id="fileInput" accept=".html" hidden>
+        </div>
+    </header>
+
+    <nav class="tabs">
+        <button class="active" data-tab="code">Code</button>
+        <button data-tab="preview">Preview</button>
+        <button data-tab="media">Media</button>
+    </nav>
+
+    <div class="main">
+
+        <div class="editor-toolbar">
+            <button onclick="editor.undo()">Undo</button>
+            <button onclick="editor.redo()">Redo</button>
+            <button onclick="formatHTML()">Format</button>
+            <div class="mode-toggle">
+                <label>Edit</label>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="modeToggle">
+                    <span class="toggle-slider"></span>
+                </label>
+                <label>Interact</label>
+            </div>
+        </div>
+
+        <div class="tab-content">
+
+            <div id="code-tab" class="tab-pane active">
+                <div id="editor"></div>
+            </div>
+
+            <div class="tab-pane" id="preview-tab">
+                <iframe id="preview-frame"></iframe>
+            </div>
+
+            <div class="tab-pane" id="media-tab">
+                <div id="media-list"></div>
+            </div>
+
+        </div>
+    </div>
+
+    <div class="modal" id="elementModal">
+        <div class="modal-content">
+
+            <h3>Edit Element</h3>
+
+            <label>Inner HTML</label>
+            <textarea id="modalHTML"></textarea>
+
+            <div class="modal-footer">
+                <button onclick="closeModal()">Cancel</button>
+                <button onclick="saveElement()">Save</button>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+
+        let editor
+        let currentCode
+        let currentElement = null
+        let skipPreviewUpdate = false
+        let editMode = true // true = edit mode, false = interact mode
+
+        const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms) } }
+
+        document.addEventListener("DOMContentLoaded", () => {
+
+            const currentCode = document.getElementById("template").textContent;
+
+            editor = CodeMirror(document.getElementById("editor"), {
+                value: currentCode,
+                mode: "htmlmixed",
+                lineNumbers: true,
+                theme: "material-darker",
+                lineWrapping: true
+            })
+
+            const debouncedUpdate = debounce(() => {
+
+                if (!skipPreviewUpdate) {
+                    updatePreview()
+                }
+                skipPreviewUpdate = false
+
+            }, 400)
+
+            editor.on("change", debouncedUpdate)
+
+            updatePreview()
+
+            initTabs()
+
+            document.getElementById("uploadBtn").onclick = () => {
+                document.getElementById("fileInput").click()
+            }
+
+            document.getElementById("fileInput").onchange = handleUpload
+
+            document.getElementById("downloadBtn").onclick = downloadZip
+
+            document.getElementById("modeToggle").onchange = (e) => {
+                editMode = !e.target.checked
+                updatePreview()
+            }
+
+        })
+        function initTabs() {
+
+            document.querySelectorAll(".tabs button").forEach(btn => {
+                btn.onclick = () => {
+                    document.querySelectorAll(".tabs button").forEach(b => b.classList.remove("active"))
+                    btn.classList.add("active")
+
+                    const tab = btn.dataset.tab
+
+                    document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"))
+
+                    document.getElementById(tab + "-tab").classList.add("active")
+
+                    // Toggle preview-active class for mode switch visibility
+                    const main = document.querySelector(".main")
+                    if (tab === "preview") {
+                        main.classList.add("preview-active")
+                    } else {
+                        main.classList.remove("preview-active")
+                    }
+
+                    if (tab === "preview") updatePreview()
+                    if (tab === "media") updateMedia()
+
+                }
+            })
+
+        }
+
+        function updatePreview() {
+
+            currentCode = editor.getValue()
+
+            const iframe = document.getElementById("preview-frame")
+
+            iframe.srcdoc = currentCode
+
+            iframe.onload = () => {
+
+                const doc = iframe.contentDocument
+
+                doc.querySelectorAll("*").forEach(el => {
+                    if (editMode) {
+                        el.style.cursor = "pointer"
+
+                        el.onclick = (e) => {
+                            e.preventDefault()
+                            e.stopPropagation()
+
+                            openModal(el)
+                        }
+                    } else {
+                        el.style.cursor = "default"
+                        el.onclick = null
+                    }
+                })
+
+            }
+
+        }
+
+        function openModal(el) {
+
+            currentElement = el
+
+            document.getElementById("elementModal").classList.add("active")
+
+            let content = el.innerHTML.split('\n').map(l => l.trimStart()).join('\n').trim()
+            document.getElementById("modalHTML").value = content
+
+        }
+
+        function closeModal() {
+            document.getElementById("elementModal").classList.remove("active")
+        }
+
+        function saveElement() {
+
+            const iframe = document.getElementById("preview-frame")
+
+            const doc = iframe.contentDocument
+
+            if (!currentElement) return
+
+            currentElement.innerHTML = document.getElementById("modalHTML").value
+
+            currentCode = "<!DOCTYPE html>\n" + doc.documentElement.outerHTML
+
+            skipPreviewUpdate = true
+            editor.setValue(currentCode)
+
+            closeModal()
+
+        }
+
+        function handleUpload(e) {
+
+            const file = e.target.files[0]
+
+            if (!file) return
+
+            const reader = new FileReader()
+
+            reader.onload = (ev) => {
+                editor.setValue(ev.target.result)
+                updatePreview()
+            }
+
+            reader.readAsText(file)
+
+        }
+
+        function updateMedia() {
+
+            const parser = new DOMParser()
+
+            const doc = parser.parseFromString(editor.getValue(), "text/html")
+
+            const imgs = [...doc.querySelectorAll("img")]
+
+            const list = document.getElementById("media-list")
+
+            list.innerHTML = ""
+
+            imgs.forEach((img, i) => {
+
+                const div = document.createElement("div")
+                div.className = "media-item"
+
+                const preview = document.createElement("img")
+                preview.src = img.src
+
+                const input = document.createElement("input")
+                input.type = "file"
+                input.accept = "image/*"
+
+                input.onchange = e => {
+
+                    const reader = new FileReader()
+
+                    reader.onload = ev => {
+
+                        const newDoc = parser.parseFromString(editor.getValue(), "text/html")
+
+                        const target = newDoc.querySelectorAll("img")[i]
+
+                        target.src = ev.target.result
+
+                        editor.setValue("<!DOCTYPE html>\n" + newDoc.documentElement.outerHTML)
+
+                        updatePreview()
+                        updateMedia()
+
+                    }
+
+                    reader.readAsDataURL(e.target.files[0])
+
+                }
+
+                div.appendChild(preview)
+                div.appendChild(input)
+
+                list.appendChild(div)
+
+            })
+
+        }
+
+        async function downloadZip() {
+
+            const zip = new JSZip()
+
+            const parser = new DOMParser()
+
+            const doc = parser.parseFromString(editor.getValue(), "text/html")
+
+            const images = [...doc.querySelectorAll("img[src^='data:']")]
+
+            const media = zip.folder("media")
+
+            for (let i = 0; i < images.length; i++) {
+
+                const img = images[i]
+
+                const res = await fetch(img.src)
+
+                const blob = await res.blob()
+
+                const name = "image" + (i + 1) + ".png"
+
+                media.file(name, blob)
+
+                img.src = "media/" + name
+
+            }
+
+            const html = "<!DOCTYPE html>\n" + doc.documentElement.outerHTML
+
+            zip.file("index.html", html)
+
+            const blob = await zip.generateAsync({ type: "blob" })
+
+            saveAs(blob, "project.zip")
+
+        }
+
+        function formatHTML() {
+
+            const code = editor.getValue()
+
+            editor.setValue(code.replace(/></g, ">\n<"))
+
+        }
+    </script>
+
+</body>
+
+</html>
